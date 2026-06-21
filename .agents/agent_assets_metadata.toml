@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "DoDnSaS6A1pNQm3reo5_e"
+uri = "file://trading-platform/PROJECT_GUIDE.md"
+type = "text"
+title = "Project Guide — Intraday Paper Trading Platform"
