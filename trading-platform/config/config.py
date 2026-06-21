@@ -192,6 +192,26 @@ REPORT_FOLDER = os.path.join(os.path.dirname(__file__), "..", "reports")
 REPORT_FORMAT = "html"
 
 # ==================================================
+# INSTRUMENT UNIVERSE CONFIGURATION
+# ==================================================
+
+SCRIP_MASTER_URL = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
+SCRIP_MASTER_TIMEOUT_SECONDS = 15
+SCRIP_MASTER_CACHE_HOURS = 4
+SCRIP_MASTER_CACHE_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "scrip_cache.json")
+
+# Known stable NSE index tokens for sector index live feed.
+# These are Angel One NSE index tokens and do not change.
+SECTOR_INDEX_TOKENS: dict = {
+    "BANKNIFTY": "26009",
+    "IT":        "26033",
+    "AUTO":      "26037",
+    "PHARMA":    "26029",
+    "FMCG":      "26035",
+    "METAL":     "26034",
+}
+
+# ==================================================
 # REPLAY ENGINE CONFIGURATION
 # ==================================================
 

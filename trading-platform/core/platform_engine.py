@@ -13,7 +13,9 @@ from config.config import (
     REPORT_GENERATION_TIME,
     MARKET_OPEN_TIME,
     SIGNAL_START_TIME,
+    SECTOR_INDEX_TOKENS,
 )
+from utils.helpers import normalize_symbol
 from core.auth_manager import AuthManager
 from core.websocket_manager import WebSocketManager
 from core.tick_processor import TickProcessor, Candle
@@ -61,6 +63,10 @@ class PlatformEngine:
         self._running = False
         self._current_prices: Dict[str, float] = {}
         self._ws_status: str = "disconnected"
+        # Reverse map: token -> sector name, built at market open from SECTOR_INDEX_TOKENS.
+        self._sector_token_map: Dict[str, str] = {
+            token: sector for sector, token in SECTOR_INDEX_TOKENS.items()
+        }
 
     def start(self) -> None:
         """Initialize all subsystems and start the platform."""
@@ -116,6 +122,13 @@ class PlatformEngine:
 
         if self._ws:
             token_map = self._stock_selector.get_all_tokens()
+
+            # Add sector index tokens so their ticks are delivered via the same
+            # WebSocket stream.  They are routed to sector_engine in _on_tick.
+            for sector, token in SECTOR_INDEX_TOKENS.items():
+                token_map[token] = "1"
+                logger.info("Subscribing sector index %s (token=%s).", sector, token)
+
             self._ws.subscribe(token_map)
 
         logger.info("Watchlist active: %s", watchlist)
@@ -127,10 +140,28 @@ class PlatformEngine:
                 self._ws.reconnect_count, self._ws.latency_ms
             )
 
+        # Normalize the trading symbol (strip -EQ and other equity series
+        # suffixes) before any downstream code sees it.  Mutating the dict
+        # in-place means tick_processor, indicator_engine, and everything else
+        # all operate on the same clean key.
+        raw_sym = raw_tick.get("trading_symbol", "")
+        if raw_sym:
+            raw_tick["trading_symbol"] = normalize_symbol(raw_sym)
+
+        token = str(raw_tick.get("token", ""))
+        ltp = float(raw_tick.get("last_traded_price", 0)) / 100.0
+
+        # Sector index ticks: route to sector_engine and skip candle/indicator
+        # processing (indices have no tradeable equity candles).
+        if token in self._sector_token_map:
+            if ltp > 0:
+                sector = self._sector_token_map[token]
+                self._sector_engine.update(sector, ltp)
+            return
+
         self._tick_processor.process_tick(raw_tick)
 
         symbol = raw_tick.get("trading_symbol", "")
-        ltp = float(raw_tick.get("last_traded_price", 0)) / 100.0
         volume = int(raw_tick.get("volume_trade_for_the_day", 0))
 
         if symbol and ltp > 0:

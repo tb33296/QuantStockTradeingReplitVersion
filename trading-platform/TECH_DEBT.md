@@ -2,17 +2,21 @@
 
 ## Known Shortcuts
 
-### 1. Token Map is Hardcoded
-- File: `core/stock_selector.py`
-- Issue: NIFTY_100_TOKENS contains hardcoded Angel One token IDs which can change.
-- Fix: Fetch live instrument list from SmartAPI on startup and cache to SQLite.
-- Priority: HIGH before live trading.
+### 1. Token Map is Hardcoded  [RESOLVED]
+- Fix applied: `core/stock_selector.py` now fetches the Angel One ScripMaster JSON
+  at startup, parses token IDs for all NIFTY_100_SYMBOLS dynamically, and caches
+  the result to `data/scrip_cache.json` (refreshed every 4 hours).  Falls back to
+  the stale cache, then to a hardcoded safety net, if the remote fetch fails.
+- Symbol normalization (`-EQ` suffix stripping) is applied in `utils/helpers.normalize_symbol`
+  and called in `platform_engine._on_tick` before any downstream code sees the symbol.
 
-### 2. Sector Index Tokens Not Yet Subscribed
-- File: `core/sector_engine.py`, `core/platform_engine.py`
-- Issue: Sector strength relies on updates being fed externally; sector indices (BANKNIFTY etc.) need separate WS subscription.
-- Fix: Subscribe sector index tokens alongside equity watchlist in platform_engine._on_market_open().
-- Priority: MEDIUM.
+### 2. Sector Index Tokens Not Yet Subscribed  [RESOLVED]
+- Fix applied: `SECTOR_INDEX_TOKENS` added to `config/config.py` (6 known stable NSE index
+  tokens: BANKNIFTY, IT, AUTO, PHARMA, FMCG, METAL).
+- `platform_engine._on_market_open` now subscribes these tokens alongside the equity watchlist.
+- `platform_engine._on_tick` checks each incoming tick's token against a reverse map; if it
+  is a sector index tick, the LTP is routed to `sector_engine.update(sector, ltp)` and
+  candle/indicator processing is skipped.  Sector strength now updates live.
 
 ### 3. ADX Proxy is Simplified
 - File: `core/market_regime.py`

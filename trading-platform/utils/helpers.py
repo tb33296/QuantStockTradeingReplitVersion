@@ -102,3 +102,27 @@ def trade_id(symbol: str) -> str:
 def format_inr(amount: float) -> str:
     """Format number as Indian rupee string."""
     return f"Rs.{amount:,.2f}"
+
+
+_EQUITY_SUFFIXES = ("-EQ", "-BE", "-BL", "-N", "-A", "-B")
+
+
+def normalize_symbol(symbol: str) -> str:
+    """
+    Strip NSE equity series suffixes from a trading symbol.
+
+    Angel One WebSocket ticks arrive with series suffixes such as
+    '-EQ' (normal equity), '-BE' (trade-for-trade), '-BL' (block deal).
+    Internally the platform stores symbols without these suffixes so that
+    token-map lookups, indicator state, and position tracking all share
+    the same key.
+
+    Examples:
+        'RELIANCE-EQ' -> 'RELIANCE'
+        'SBIN-EQ'     -> 'SBIN'
+        'BAJAJ-AUTO'  -> 'BAJAJ-AUTO'   (hyphen that is part of name, not suffix)
+    """
+    for suffix in _EQUITY_SUFFIXES:
+        if symbol.endswith(suffix):
+            return symbol[: -len(suffix)]
+    return symbol
