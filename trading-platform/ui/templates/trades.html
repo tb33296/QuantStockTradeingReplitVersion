@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Trades - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Trade History</h1>
+  <div class="header-controls">
+    <label>Date: <input type="date" id="trade-date" /></label>
+  </div>
+</div>
+<div class="grid-3" id="trade-summary-cards">
+  <div class="card"><div class="card-label">Total Trades</div><div class="card-value" id="t-total">0</div></div>
+  <div class="card"><div class="card-label">Net P&amp;L</div><div class="card-value pnl" id="t-net-pnl">Rs.0.00</div></div>
+  <div class="card"><div class="card-label">Win Rate</div><div class="card-value" id="t-win-rate">0%</div></div>
+</div>
+<div class="panel">
+  <table class="data-table" id="trades-table">
+    <thead>
+      <tr>
+        <th>Symbol</th><th>Dir</th><th>Qty</th><th>Entry</th><th>Exit</th>
+        <th>Gross P&amp;L</th><th>Charges</th><th>Net P&amp;L</th>
+        <th>Strategy</th><th>Score</th><th>Exit Reason</th>
+        <th>Entry Time</th><th>Exit Time</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/trades.js"></script>
+{% endblock %}

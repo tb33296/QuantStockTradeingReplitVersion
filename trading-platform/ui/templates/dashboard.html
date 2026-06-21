@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Dashboard</h1>
+  <span class="badge" id="regime-badge">--</span>
+</div>
+
+<div class="grid-4">
+  <div class="card">
+    <div class="card-label">Realized P&amp;L</div>
+    <div class="card-value pnl" id="realized-pnl">Rs.0.00</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Unrealized P&amp;L</div>
+    <div class="card-value pnl" id="unrealized-pnl">Rs.0.00</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Gross P&amp;L</div>
+    <div class="card-value pnl" id="gross-pnl">Rs.0.00</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Open Positions</div>
+    <div class="card-value" id="open-positions">0</div>
+  </div>
+</div>
+
+<div class="grid-4">
+  <div class="card">
+    <div class="card-label">WS Status</div>
+    <div class="card-value" id="ws-status">--</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Memory</div>
+    <div class="card-value" id="memory-usage">-- MB</div>
+  </div>
+  <div class="card">
+    <div class="card-label">CPU</div>
+    <div class="card-value" id="cpu-usage">--%</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Watchlist</div>
+    <div class="card-value" id="watchlist-size">-- stocks</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">Sector Strength</div>
+    <table class="data-table" id="sector-table">
+      <thead><tr><th>Sector</th><th>Change %</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-header">Strategy Status</div>
+    <table class="data-table">
+      <tbody>
+        <tr><td>Entry Allowed</td><td id="entry-allowed">--</td></tr>
+        <tr><td>Trading Halted</td><td id="trading-halted">--</td></tr>
+        <tr><td>In Cooldown</td><td id="in-cooldown">--</td></tr>
+        <tr><td>Consecutive Losses</td><td id="consecutive-losses">--</td></tr>
+        <tr><td>Regime</td><td id="regime-detail">--</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">Open Positions (Live)</div>
+  <table class="data-table" id="positions-mini">
+    <thead>
+      <tr>
+        <th>Symbol</th><th>Dir</th><th>Qty</th><th>Entry</th>
+        <th>Current</th><th>SL</th><th>Target</th><th>Unreal P&amp;L</th><th>Strategy</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

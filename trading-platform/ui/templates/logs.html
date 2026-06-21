@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Logs - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>System Logs</h1>
+  <div class="header-controls">
+    <label><input type="checkbox" id="auto-scroll" checked> Auto-scroll</label>
+    <button onclick="clearDisplay()">Clear Display</button>
+  </div>
+</div>
+<div class="panel">
+  <div id="log-container" class="log-container"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/logs.js"></script>
+{% endblock %}

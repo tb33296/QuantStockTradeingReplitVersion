@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Analytics - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Analytics</h1>
+  <div class="header-controls">
+    <label>Date: <input type="date" id="analytics-date" /></label>
+  </div>
+</div>
+
+<div class="grid-4">
+  <div class="card"><div class="card-label">Win Rate</div><div class="card-value" id="a-win-rate">0%</div></div>
+  <div class="card"><div class="card-label">Profit Factor</div><div class="card-value" id="a-profit-factor">0</div></div>
+  <div class="card"><div class="card-label">Expectancy</div><div class="card-value pnl" id="a-expectancy">Rs.0</div></div>
+  <div class="card"><div class="card-label">Max Drawdown</div><div class="card-value neg" id="a-max-dd">Rs.0</div></div>
+</div>
+<div class="grid-4">
+  <div class="card"><div class="card-label">Total Trades</div><div class="card-value" id="a-total">0</div></div>
+  <div class="card"><div class="card-label">Avg Winner</div><div class="card-value pos" id="a-avg-win">Rs.0</div></div>
+  <div class="card"><div class="card-label">Avg Loser</div><div class="card-value neg" id="a-avg-lose">Rs.0</div></div>
+  <div class="card"><div class="card-label">Net P&amp;L</div><div class="card-value pnl" id="a-net-pnl">Rs.0</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">By Strategy</div>
+    <table class="data-table" id="strategy-table">
+      <thead><tr><th>Strategy</th><th>Trades</th><th>Net P&amp;L</th><th>Win Rate</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-header">By Sector</div>
+    <table class="data-table" id="sector-perf-table">
+      <thead><tr><th>Sector</th><th>Trades</th><th>Net P&amp;L</th><th>Win Rate</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">By Hour</div>
+  <table class="data-table" id="hour-table">
+    <thead><tr><th>Hour</th><th>Trades</th><th>Net P&amp;L</th><th>Wins</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/analytics.js"></script>
+{% endblock %}

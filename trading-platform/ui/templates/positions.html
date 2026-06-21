@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Positions - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Open Positions</h1>
+  <span class="badge" id="pos-count">0</span>
+</div>
+<div class="panel">
+  <table class="data-table" id="positions-table">
+    <thead>
+      <tr>
+        <th>Symbol</th><th>Direction</th><th>Qty</th><th>Entry Price</th>
+        <th>Current Price</th><th>Stop Loss</th><th>Target</th>
+        <th>Trail Stop</th><th>Unrealized P&amp;L</th>
+        <th>Entry Time</th><th>Strategy</th><th>Score</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/positions.js"></script>
+{% endblock %}

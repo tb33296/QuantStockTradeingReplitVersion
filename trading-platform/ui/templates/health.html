@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}System Health - Paper Trading{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>System Health</h1>
+</div>
+<div class="grid-3">
+  <div class="card"><div class="card-label">WebSocket</div><div class="card-value" id="h-ws-status">--</div></div>
+  <div class="card"><div class="card-label">WS Latency</div><div class="card-value" id="h-ws-latency">-- ms</div></div>
+  <div class="card"><div class="card-label">Reconnects</div><div class="card-value" id="h-reconnects">0</div></div>
+</div>
+<div class="grid-3">
+  <div class="card"><div class="card-label">Memory</div><div class="card-value" id="h-memory">-- MB</div></div>
+  <div class="card"><div class="card-label">CPU</div><div class="card-value" id="h-cpu">--%</div></div>
+  <div class="card"><div class="card-label">API Failures</div><div class="card-value" id="h-api-fail">0</div></div>
+</div>
+<div class="panel">
+  <div class="panel-header">Health Details</div>
+  <table class="data-table">
+    <tbody>
+      <tr><td>WS Status</td><td id="hd-ws-status">--</td></tr>
+      <tr><td>WS Latency</td><td id="hd-ws-latency">--</td></tr>
+      <tr><td>Reconnect Count</td><td id="hd-reconnects">--</td></tr>
+      <tr><td>API Failures</td><td id="hd-api-failures">--</td></tr>
+      <tr><td>Memory Usage</td><td id="hd-memory">--</td></tr>
+      <tr><td>CPU Usage</td><td id="hd-cpu">--</td></tr>
+      <tr><td>Last Updated</td><td id="hd-updated">--</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/health.js"></script>
+{% endblock %}

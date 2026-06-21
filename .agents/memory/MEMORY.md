@@ -1,0 +1,1 @@
+- [Trading Platform Architecture](trading-platform-arch.md) — paper trading platform lives in trading-platform/ with strict config-first rule; all constants from config/config.py only

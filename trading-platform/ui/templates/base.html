@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Trading Platform{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+  <span class="nav-brand">PAPER TRADING PLATFORM</span>
+  <ul class="nav-links">
+    <li><a href="/" id="nav-dashboard">Dashboard</a></li>
+    <li><a href="/positions" id="nav-positions">Positions</a></li>
+    <li><a href="/trades" id="nav-trades">Trades</a></li>
+    <li><a href="/analytics" id="nav-analytics">Analytics</a></li>
+    <li><a href="/logs" id="nav-logs">Logs</a></li>
+    <li><a href="/health" id="nav-health">Health</a></li>
+  </ul>
+  <div class="nav-status">
+    <span id="nav-ws-status" class="status-dot disconnected"></span>
+    <span id="nav-time"></span>
+  </div>
+</nav>
+<main class="main-content">
+{% block content %}{% endblock %}
+</main>
+<script src="/static/js/common.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
