@@ -100,7 +100,8 @@ trading-platform/
 │   └── helpers.py                  IST time, rounding, memory/CPU probes
 │
 ├── data/
-│   └── trading.db                  SQLite database (auto-created on first run)
+│   ├── trading.db                  SQLite database (auto-created on first run)
+│   └── scrip_cache.json            Cached instrument universe from ScripMaster (auto-refreshed every 4h)
 │
 ├── logs/                           Rotating log files (auto-created)
 ├── reports/                        HTML daily reports (auto-created)
@@ -115,7 +116,17 @@ trading-platform/
 ## 3. Module-by-Module Reference
 
 ### `config/config.py`
-The single source of truth for every configurable value in the system. No other module may hardcode any number, path, or string constant. Contains 80+ parameters organised into sections: market timing, trading limits, risk, indicators, sectors, database, logging, WebSocket, SmartAPI, system health, reporting, and charges.
+The single source of truth for every configurable value in the system. No other module may hardcode any number, path, or string constant. Contains 90+ parameters organised into sections: market timing, trading limits, risk, indicators, sectors, database, logging, WebSocket, SmartAPI, system health, reporting, charges, and instrument universe.
+
+Key additions in the instrument universe section:
+
+| Constant | Purpose |
+|---|---|
+| `SCRIP_MASTER_URL` | Angel One ScripMaster JSON endpoint |
+| `SCRIP_MASTER_TIMEOUT_SECONDS` | HTTP timeout for the fetch (15 s) |
+| `SCRIP_MASTER_CACHE_HOURS` | How long to trust the local cache (4 h) |
+| `SCRIP_MASTER_CACHE_FILE` | Path to `data/scrip_cache.json` |
+| `SECTOR_INDEX_TOKENS` | Dict of `{sector_name: NSE_token}` for the 6 live sector indices |
 
 ---
 
@@ -127,10 +138,13 @@ The single source of truth for every configurable value in the system. No other 
 - Registers `_on_candle_closed` as a callback with `TickProcessor`
 - Registers `_on_tick` with `WebSocketManager`
 - Schedules the daily market open (09:15 cron), report generation (15:30 cron), and GC cleanup (every 30 min)
+- Implements `_on_tick`: normalizes every incoming tick symbol (strips `-EQ` and other NSE series suffixes via `normalize_symbol()`), then routes the tick — sector index ticks go directly to `sector_engine.update()` while equity ticks go through `tick_processor` → `indicator_engine` → position exit checks
 - Implements `_on_candle_closed`: on every 5-minute candle, evaluates the signal engine and passes accepted signals to the paper engine
 - Implements `_check_position_exits`: on every tick, checks if any open position has hit its stop, target, or trailing stop
 - Implements `_force_exit_all`: called by the watchdog at 15:25 IST
 - Provides `get_status()` which the Flask dashboard polls every 3 seconds
+
+**Sector index subscription:** at market open, `_on_market_open` subscribes the six sector index tokens (`SECTOR_INDEX_TOKENS` from config) alongside the equity watchlist. A reverse map `{token → sector_name}` is built once at init so tick routing is a O(1) dict lookup.
 
 ---
 
@@ -224,9 +238,17 @@ Builds the daily watchlist at 09:15 IST from the NIFTY 100 / F&O universe. Filte
 - Gap must be 0.5% to 8.0% (avoids flat opens and runaway gaps)
 - Price must be Rs.100 – Rs.5000
 - Previous day's traded volume must exceed 500,000 shares
-- Selects 20–30 symbols, sorted by gap magnitude
+- Selects 20–30 symbols, sorted by a composite score of RVOL + sector strength + gap magnitude
 
-The token map (SmartAPI instrument token → trading symbol) is maintained here and passed to the WebSocket manager for subscription.
+**Instrument universe (dynamic):** On construction, `StockSelector` calls `fetch_instrument_universe()` which:
+1. Checks `data/scrip_cache.json` — if fresh (< 4 hours old), loads tokens from there instantly
+2. Otherwise downloads the full Angel One ScripMaster JSON (175,000+ instruments) from `margincalculator.angelbroking.com`, filters for NSE equity spot instruments, strips the `-EQ` series suffix, and resolves tokens for the 95-symbol NIFTY 100 target list
+3. Saves the result to `scrip_cache.json` for the next startup
+4. If the download fails, falls back to the stale cache, then to a hardcoded safety-net of 30 blue-chips
+
+The `SYMBOL_SECTOR_MAP` inside `stock_selector.py` is the canonical symbol → sector lookup (100+ symbols across BANKNIFTY, IT, AUTO, PHARMA, FMCG, METAL, ENERGY). This is stable and does not need to come from an API.
+
+`normalize_symbol(s)` from `utils/helpers.py` is called on every symbol received from WebSocket ticks to strip suffixes like `-EQ`, `-BE`, `-BL` before any downstream lookup.
 
 ---
 
@@ -626,12 +648,15 @@ See `README.md` for the full AWS Free Tier deployment guide including DuckDNS, N
 
 ## 14. Known Gaps and Future Work
 
-See `TECH_DEBT.md` for the complete list. The main ones:
+See `TECH_DEBT.md` for the complete list.
 
-**Critical before live trading:**
-- `stock_selector.py` uses a hardcoded token map. Before going live, fetch the instrument list from `https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json` and filter dynamically.
-- Sector index WebSocket subscription is stubbed — sector strength does not update live (uses static initialisation).
-- Historical RVOL baseline (10-day average) is not pre-loaded from the DB — RVOL is unreliable on the first day of running.
+**Resolved:**
+- ~~Hardcoded token map~~ — `stock_selector.py` now fetches the ScripMaster JSON dynamically, caches it, and falls back gracefully
+- ~~Sector strength not live~~ — sector index tokens are subscribed at market open; every incoming index tick is routed directly to `sector_engine.update()`
+
+**Remaining before live trading:**
+- Historical RVOL baseline (10-day average) is not pre-loaded from the DB — RVOL is unreliable on the first day of running
+- 4 symbols (`TATAMOTORS`, `LTIM`, `MCDOWELL-N`, `ZOMATO`) have name mismatches in the current ScripMaster (covered by hardcoded fallback for TATAMOTORS; the others are absent from the universe)
 
 **Nice to have:**
 - Replay engine (simulate a past day from stored candles)

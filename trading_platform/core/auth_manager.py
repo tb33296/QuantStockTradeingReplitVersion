@@ -5,7 +5,7 @@ Handles login, token refresh, and session management.
 
 import time
 import pyotp
-from typing import Optional
+from typing import Any, Optional
 
 from SmartApi import SmartConnect
 
@@ -32,10 +32,10 @@ class AuthManager:
             try:
                 logger.info("SmartAPI login attempt %d/%d", attempt, SMARTAPI_MAX_RETRIES)
 
-                totp = pyotp.TOTP(loginInfo.TOTP_SECRET).now()
+                totp = pyotp.TOTP(loginInfo.TOTP_SECRET or "").now()
                 smart = SmartConnect(api_key=loginInfo.API_KEY)
 
-                data = smart.generateSession(
+                data: Any = smart.generateSession(
                     clientCode=loginInfo.CLIENT_ID,
                     password=loginInfo.PIN,
                     totp=totp,
@@ -98,7 +98,7 @@ class AuthManager:
         if not self._smart_api or not self._logged_in:
             return None
         try:
-            resp = self._smart_api.ltpData(exchange, symbol, token)
+            resp: Any = self._smart_api.ltpData(exchange, symbol, token)
             if resp and resp.get("status"):
                 return float(resp["data"]["ltp"])
         except Exception as exc:
@@ -124,7 +124,7 @@ class AuthManager:
                 "fromdate": from_date,
                 "todate": to_date,
             }
-            resp = self._smart_api.getCandleData(params)
+            resp: Any = self._smart_api.getCandleData(params)
             if resp and resp.get("status"):
                 return resp["data"]
         except Exception as exc:

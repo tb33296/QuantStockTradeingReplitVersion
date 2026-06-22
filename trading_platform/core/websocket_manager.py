@@ -34,10 +34,17 @@ class WebSocketManager:
     and heartbeat monitoring.
     """
 
-    def __init__(self, auth_token: str, feed_token: str, client_id: str) -> None:
-        self._auth_token = auth_token
-        self._feed_token = feed_token
-        self._client_id = client_id
+    def __init__(
+        self,
+        auth_token: Optional[str],
+        feed_token: Optional[str],
+        client_id: Optional[str],
+        api_key: Optional[str],
+    ) -> None:
+        self._auth_token = auth_token or ""
+        self._feed_token = feed_token or ""
+        self._client_id = client_id or ""
+        self._api_key = api_key or ""
 
         self._ws: Optional[SmartWebSocketV2] = None
         self._thread: Optional[threading.Thread] = None
@@ -52,6 +59,7 @@ class WebSocketManager:
         self._latency_ms: float = 0.0
         self._running = False
         self._stop_event = threading.Event()
+        self._ever_connected = False  # True once on_open fires; used to reset retry counter
 
         self._tick_queue: deque = deque(maxlen=500)
 
@@ -107,6 +115,7 @@ class WebSocketManager:
                 logger.error("WebSocket retry limit reached. Giving up.")
                 self._notify_status("failed")
                 break
+            self._ever_connected = False
             try:
                 self._connect()
             except Exception as exc:
@@ -116,11 +125,18 @@ class WebSocketManager:
                 self._notify_status("disconnected")
 
             if self._running and not self._stop_event.is_set():
-                attempt += 1
+                # Reset counter if we had a clean session — don't penalise normal disconnects
+                if self._ever_connected:
+                    attempt = 0
+                    logger.info("WebSocket session ended cleanly. Reconnecting...")
+                else:
+                    attempt += 1
                 self._reconnect_count += 1
                 logger.info(
                     "WebSocket reconnecting in %ds (attempt %d/%d)...",
-                    WEBSOCKET_RETRY_DELAY_SECONDS, attempt, WEBSOCKET_RETRY_LIMIT,
+                    WEBSOCKET_RETRY_DELAY_SECONDS,
+                    attempt,
+                    WEBSOCKET_RETRY_LIMIT,
                 )
                 time.sleep(WEBSOCKET_RETRY_DELAY_SECONDS)
 
@@ -136,23 +152,25 @@ class WebSocketManager:
             api_key="",
             client_code=self._client_id,
             feed_token=self._feed_token,
+            max_retry_attempt=0,  # disable SDK-level retry; our _run_loop handles reconnects
         )
 
         self._ws.on_open = self._on_open
         self._ws.on_data = self._on_data
-        self._ws.on_error = self._on_error
+        self._ws.on_error = self._on_error  # type: ignore[assignment]
         self._ws.on_close = self._on_close
 
         self._ws.connect()
 
-    def _on_open(self, ws) -> None:
+    def _on_open(self, wsapp) -> None:
         logger.info("WebSocket connected.")
         self._connected = True
+        self._ever_connected = True
         self._notify_status("connected")
         if self._subscribed_tokens:
             self._send_subscription(list(self._subscribed_tokens.keys()))
 
-    def _on_data(self, ws, data: dict) -> None:
+    def _on_data(self, wsapp, data: dict) -> None:
         recv_time = time.time()
         if self._last_tick_time > 0:
             self._latency_ms = (recv_time - self._last_tick_time) * 1000
@@ -165,11 +183,11 @@ class WebSocketManager:
             except Exception as exc:
                 logger.error("Tick callback error: %s", exc)
 
-    def _on_error(self, ws, error) -> None:
-        logger.error("WebSocket error: %s", error)
+    def _on_error(self, message: str, detail: str = "") -> None:
+        logger.error("WebSocket error: %s %s", message, detail)
         self._connected = False
 
-    def _on_close(self, ws) -> None:
+    def _on_close(self, wsapp) -> None:
         logger.warning("WebSocket connection closed.")
         self._connected = False
 

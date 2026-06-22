@@ -43,7 +43,7 @@ trading-platform/
 ├── utils/
 │   ├── logger.py             # Rotating log setup
 │   └── helpers.py            # IST time, memory, formatting utilities
-├── data/                     # SQLite DB file and screenshots
+├── data/                     # SQLite DB, scrip_cache.json, screenshots
 ├── logs/                     # Rotating log files
 ├── reports/                  # HTML daily reports
 ├── tests/                    # Test scripts
@@ -62,8 +62,8 @@ trading-platform/
 | core/tick_processor.py | Normalize ticks, build 1-min and 5-min candles |
 | core/market_clock.py | IST time, session gating |
 | core/market_regime.py | Classify day as trend/range/volatile/weak |
-| core/sector_engine.py | Track sector indices, align trades |
-| core/stock_selector.py | Build 20-40 stock watchlist daily |
+| core/sector_engine.py | Track sector indices live, align trades by direction |
+| core/stock_selector.py | Fetch ScripMaster JSON, cache tokens, build 20-40 stock watchlist daily |
 | core/risk_engine.py | Drawdown, position limits, cooldown, sizing |
 | core/indicator_engine.py | Per-symbol VWAP, CVD, RVOL, ATR, OR routing |
 | core/watchdog.py | Memory monitor, heartbeat, force exit |
@@ -77,28 +77,33 @@ trading-platform/
 | database/db_manager.py | Thread-safe SQLite operations |
 | ui/dashboard.py | Flask routes, AJAX API endpoints |
 | utils/logger.py | Rotating handlers, per-module loggers |
-| utils/helpers.py | IST helpers, memory/CPU probes |
+| utils/helpers.py | IST helpers, memory/CPU probes, normalize_symbol() |
 
 ## Event Flow
 
 ```
 WebSocket Tick
-  → tick_processor.process_tick()
-    → candle updated
-    → on candle close → indicator_engine.on_candle()
-      → vwap, awvap, atr, opening_range updated
-    → signal_engine.evaluate() (5-min candles only)
-      → scores signal: vwap/awvap/cvd/rvol/sector/regime
-      → if score >= MIN_TRADE_SCORE → paper_engine.execute_signal()
-        → risk_engine.can_trade() gate
-        → simulate fill + slippage
-        → persist to open_positions table
-  → on each tick → paper_engine.update_position()
-    → update unrealized PnL
-    → check SL / Target / Trailing Stop
-    → if exit → paper_engine.close_position()
-      → compute charges → net PnL
-      → persist to trades table
+  → platform_engine._on_tick()
+    → normalize_symbol()  [strip -EQ / -BE suffixes]
+    → if token in SECTOR_INDEX_TOKENS:
+        → sector_engine.update(sector, ltp)   [live sector strength]
+        → return  [skip candle/indicator pipeline]
+    → tick_processor.process_tick()
+      → candle updated
+      → on candle close → indicator_engine.on_candle()
+        → vwap, awvap, atr, opening_range updated
+      → signal_engine.evaluate() (5-min candles only)
+        → scores signal: vwap/awvap/cvd/rvol/sector/regime
+        → if score >= MIN_TRADE_SCORE → paper_engine.execute_signal()
+          → risk_engine.can_trade() gate
+          → simulate fill + slippage
+          → persist to open_positions table
+    → on each equity tick → paper_engine.update_position()
+      → update unrealized PnL
+      → check SL / Target / Trailing Stop
+      → if exit → paper_engine.close_position()
+        → compute charges → net PnL
+        → persist to trades table
 
 Watchdog (independent thread):
   → checks heartbeat every 60s
@@ -107,7 +112,7 @@ Watchdog (independent thread):
   → at 15:25 → paper_engine.force_exit_all()
 
 APScheduler:
-  → 09:15 → market_open() → build watchlist, subscribe WS
+  → 09:15 → market_open() → build watchlist, subscribe equity + sector index tokens
   → 15:30 → generate daily report
   → every 30min → gc.collect()
 ```
@@ -130,11 +135,18 @@ ALL constants in `config/config.py`. Organized into sections:
 - Trading Configuration (candles, watchlist size)
 - Risk Management Configuration (drawdown, sizing, cooldowns)
 - Indicator Configuration (periods, thresholds)
+- Market Regime Configuration
+- Sector Configuration
+- Stock Selection Configuration
 - Database Configuration (paths, pragmas)
 - Logging Configuration (paths, rotation)
 - Dashboard Configuration (host, port, refresh)
 - WebSocket Configuration (retries, heartbeat)
+- SmartAPI Configuration
 - System Health Configuration (memory/CPU thresholds)
+- Reporting Configuration
+- **Instrument Universe Configuration** (`SCRIP_MASTER_URL`, `SCRIP_MASTER_CACHE_FILE`, `SECTOR_INDEX_TOKENS`)
+- Charges Configuration
 
 ## Naming Conventions
 
@@ -153,3 +165,5 @@ ALL constants in `config/config.py`. Organized into sections:
 5. No DataFrames in hot path — use deque with fixed maxlen
 6. Thread safety: `db_manager` uses a lock; WebSocket on its own thread
 7. Watchdog runs independently — forced exit works even if strategy crashes
+8. All symbols normalized via `normalize_symbol()` before any dict lookup — prevents `-EQ` suffix mismatches
+9. Instrument tokens fetched from ScripMaster at startup — never hardcoded except for the fallback safety-net

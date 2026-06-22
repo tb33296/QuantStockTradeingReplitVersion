@@ -5,6 +5,7 @@ Wires together all subsystems and drives the main trading loop.
 
 import time
 from typing import Dict, Optional
+import threading
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -85,6 +86,7 @@ class PlatformEngine:
             auth_token=self._auth.auth_token,
             feed_token=self._auth.feed_token,
             client_id=loginInfo.CLIENT_ID,
+            api_key=loginInfo.API_KEY,
         )
         self._ws.register_tick_callback(self._on_tick)
         self._ws.register_status_callback(self._on_ws_status)
@@ -211,6 +213,11 @@ class PlatformEngine:
     def _on_ws_status(self, status: str) -> None:
         self._ws_status = status
         logger.info("WebSocket status: %s", status)
+        if status == "failed":
+            logger.warning("WebSocket permanently failed — refreshing auth and restarting feed.")
+            threading.Thread(
+                target=self._reconnect_ws, name="ws_recovery", daemon=True
+            ).start()
 
     def _setup_watchdog(self) -> None:
         self._watchdog.set_force_exit_callback(self._force_exit_all)
@@ -228,6 +235,8 @@ class PlatformEngine:
                     auth_token=self._auth.auth_token,
                     feed_token=self._auth.feed_token,
                     client_id=loginInfo.CLIENT_ID,
+                    api_key=loginInfo.API_KEY,
+                    
                 )
                 self._ws.register_tick_callback(self._on_tick)
                 self._ws.register_status_callback(self._on_ws_status)
